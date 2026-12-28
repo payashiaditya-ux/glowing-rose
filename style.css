@@ -1,0 +1,95 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    min-height: 100vh;
+    background: radial-gradient(
+        circle at center,
+        #251044,
+        #090014 65%,
+        #000000
+    );
+    color: white;
+    font-family: Arial, sans-serif;
+    overflow: hidden;
+}
+
+.container {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    position: relative;
+    z-index: 2;
+}
+
+h1 {
+    color: #ffb6e6;
+    font-size: 25px;
+    text-shadow: 0 0 15px #ff1493;
+    margin-bottom: 50px;
+}
+
+#rose {
+    font-size: 130px;
+    animation: bloom 3s infinite alternate;
+    filter: drop-shadow(0 0 25px deeppink);
+}
+
+#loveText {
+    margin-top: 40px;
+    color: #ff69b4;
+    font-size: 30px;
+    text-shadow: 0 0 15px #ff1493,
+                 0 0 30px #ff1493;
+    animation: glow 2s infinite alternate;
+}
+
+p {
+    margin-top: 20px;
+    color: #e8b8ff;
+    font-size: 16px;
+}
+
+#stars {
+    position: fixed;
+    inset: 0;
+    background-image:
+        radial-gradient(white 1px, transparent 1px),
+        radial-gradient(#ffb6e6 1px, transparent 1px);
+    background-size: 70px 70px, 110px 110px;
+    animation: stars 15s linear infinite;
+}
+
+@keyframes bloom {
+    from {
+        transform: scale(0.85);
+    }
+    to {
+        transform: scale(1.15);
+    }
+}
+
+@keyframes glow {
+    from {
+        text-shadow: 0 0 10px deeppink;
+    }
+    to {
+        text-shadow: 0 0 30px deeppink,
+                     0 0 50px hotpink;
+    }
+}
+
+@keyframes stars {
+    from {
+        background-position: 0 0, 30px 30px;
+    }
+    to {
+        background-position: 200px 200px, 230px 230px;
+    }
+}
