@@ -3,301 +3,458 @@ import * as THREE from
 
 // SCENE
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x080010);
+
+scene.background = new THREE.Color(0x05000d);
+
+scene.fog = new THREE.FogExp2(0x090014, 0.025);
 
 // CAMERA
 const camera = new THREE.PerspectiveCamera(
-    45,
-    window.innerWidth / window.innerHeight,
+    38,
+    innerWidth / innerHeight,
     0.1,
     100
 );
 
-camera.position.set(0, 1.2, 8);
+camera.position.set(0, 1.2, 9);
 
 // RENDERER
 const renderer = new THREE.WebGLRenderer({
     antialias: true,
-    alpha: true
+    alpha: true,
+    powerPreference: "high-performance"
 });
 
-renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setSize(innerWidth, innerHeight);
+
 renderer.setPixelRatio(
-    Math.min(window.devicePixelRatio, 2)
+    Math.min(devicePixelRatio, 2)
 );
 
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+renderer.toneMappingExposure = 1.4;
 
 document.getElementById("scene").appendChild(
     renderer.domElement
 );
 
-// LIGHTS
+// LIGHTING
 scene.add(new THREE.AmbientLight(0xffffff, 1.5));
 
-const pinkLight = new THREE.PointLight(
-    0xff1493, 100, 10
-);
+function addLight(color, intensity, x, y, z) {
 
-pinkLight.position.set(0, 3, 3);
-scene.add(pinkLight);
+    const light = new THREE.PointLight(
+        color,
+        intensity,
+        15
+    );
 
-const greenLight = new THREE.PointLight(
-    0x00ff66, 40, 8
-);
+    light.position.set(x, y, z);
 
-greenLight.position.set(2, 0, 2);
-scene.add(greenLight);
+    scene.add(light);
+}
 
-// ROSE GROUP
+addLight(0xff168c, 180, 0, 4, 3);
+addLight(0xff0055, 120, -4, 1, 2);
+addLight(0x55ff99, 70, 3, -1, 2);
+
+// ROSE
 const rose = new THREE.Group();
+
 scene.add(rose);
 
-// PETAL GEOMETRY
-function createPetal(width, length) {
+rose.position.y = -1.1;
+
+// MATERIALS
+const colors = [
+    0x8b003f,
+    0xc40055,
+    0xf00072,
+    0xff338c,
+    0xff75b4,
+    0xffb0d2
+];
+
+// CUSTOM CURVED PETAL
+function makePetal(width, length, color) {
+
+    const geometry = new THREE.BufferGeometry();
 
     const vertices = [];
     const indices = [];
 
-    const rows = 20;
-    const cols = 12;
+    const rows = 30;
+    const columns = 20;
 
     for (let i = 0; i <= rows; i++) {
 
-        const t = i / rows;
+        const v = i / rows;
 
-        const w = Math.pow(
-            Math.sin(Math.PI * t),
-            0.7
-        ) * width;
+        for (let j = 0; j <= columns; j++) {
 
-        for (let j = 0; j <= cols; j++) {
+            const u = j / columns * 2 - 1;
 
-            const u = (j / cols - 0.5) * 2;
+            const shape =
+                Math.pow(Math.sin(Math.PI * v), 0.65);
 
-            vertices.push(
-                u * w,
-                t * length,
-                0.18 * Math.sin(Math.PI * t)
-                + 0.12 * u * u
-            );
+            const x = u * width * shape;
+
+            const y = v * length;
+
+            const z =
+                0.32 * Math.sin(Math.PI * v)
+                - 0.18 * u * u
+                + 0.08 * Math.cos(u * Math.PI);
+
+            vertices.push(x, y, z);
         }
     }
 
     for (let i = 0; i < rows; i++) {
-        for (let j = 0; j < cols; j++) {
 
-            const a = i * (cols + 1) + j;
-            const b = a + cols + 1;
+        for (let j = 0; j < columns; j++) {
+
+            const a = i * (columns + 1) + j;
+
+            const b = a + columns + 1;
 
             indices.push(a, b, a + 1);
+
             indices.push(b, b + 1, a + 1);
         }
     }
 
-    const geometry = new THREE.BufferGeometry();
-
     geometry.setAttribute(
-        "position",
+        'position',
         new THREE.Float32BufferAttribute(vertices, 3)
     );
 
     geometry.setIndex(indices);
+
     geometry.computeVertexNormals();
 
-    return geometry;
+    const material = new THREE.MeshPhysicalMaterial({
+
+        color: color,
+
+        side: THREE.DoubleSide,
+
+        roughness: 0.28,
+
+        metalness: 0.08,
+
+        clearcoat: 1,
+
+        clearcoatRoughness: 0.18,
+
+        emissive: color,
+
+        emissiveIntensity: 0.12
+    });
+
+    return new THREE.Mesh(geometry, material);
 }
 
-// PETALS
-const petalColors = [
-    0xff006e,
-    0xff1493,
-    0xff3388,
-    0xe60073,
-    0xff69b4
-];
-
+// PETAL LAYERS
 const petals = [];
 
-for (let layer = 0; layer < 4; layer++) {
+const layers = [
+    { count: 11, radius: 0.65, width: 0.65, length: 1.15 },
+    { count: 10, radius: 0.42, width: 0.48, length: 1.0 },
+    { count: 9, radius: 0.23, width: 0.34, length: 0.8 },
+    { count: 7, radius: 0.08, width: 0.24, length: 0.6 }
+];
 
-    const count = 8 + layer * 2;
+layers.forEach((layer, layerIndex) => {
 
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < layer.count; i++) {
 
         const angle =
-            (i / count) * Math.PI * 2
-            + layer * 0.35;
+            (i / layer.count) * Math.PI * 2;
 
-        const petal = new THREE.Mesh(
-            createPetal(
-                0.45 - layer * 0.07,
-                0.9 - layer * 0.12
-            ),
-            new THREE.MeshStandardMaterial({
-                color: petalColors[
-                    (i + layer) % petalColors.length
-                ],
-                side: THREE.DoubleSide,
-                roughness: 0.38,
-                metalness: 0.12,
-                emissive: 0x330011
-            })
+        const petal = makePetal(
+            layer.width,
+            layer.length,
+            colors[(i + layerIndex * 2) % colors.length]
         );
 
         petal.position.set(
-            Math.sin(angle) * 0.12,
-            2 + layer * 0.05,
-            Math.cos(angle) * 0.12
+            Math.sin(angle) * layer.radius,
+            2.0 + layerIndex * 0.06,
+            Math.cos(angle) * layer.radius
         );
 
         petal.rotation.y = angle;
-        petal.rotation.x = -0.15 + layer * 0.08;
+
+        petal.rotation.x =
+            -0.2 + layerIndex * 0.17;
 
         rose.add(petal);
-        petals.push(petal);
+
+        petals.push({
+            mesh: petal,
+            original: petal.scale.clone(),
+            delay: layerIndex * 0.4 + i * 0.03
+        });
     }
-}
+});
 
 // ROSE CENTER
 const center = new THREE.Mesh(
-    new THREE.SphereGeometry(0.23, 24, 24),
-    new THREE.MeshStandardMaterial({
-        color: 0xff1744,
-        emissive: 0x990022,
-        roughness: 0.3
+
+    new THREE.SphereGeometry(0.24, 40, 40),
+
+    new THREE.MeshPhysicalMaterial({
+
+        color: 0xff155c,
+
+        roughness: 0.22,
+
+        emissive: 0x8b0033,
+
+        emissiveIntensity: 0.5
     })
 );
 
-center.position.y = 2.15;
+center.position.y = 2.12;
+
 rose.add(center);
 
 // STEM
 const stem = new THREE.Mesh(
+
     new THREE.CylinderGeometry(
-        0.045, 0.065, 2.5, 16
+        0.045, 0.075, 2.5, 24
     ),
+
     new THREE.MeshStandardMaterial({
-        color: 0x16852b,
-        roughness: 0.7
+
+        color: 0x08752d,
+
+        roughness: 0.55
     })
 );
 
 stem.position.y = 0.65;
+
 rose.add(stem);
 
 // LEAVES
 function createLeaf(x, y, angle) {
 
     const leaf = new THREE.Mesh(
-        new THREE.SphereGeometry(
-            1, 24, 16
-        ),
-        new THREE.MeshStandardMaterial({
-            color: 0x16b34b,
-            side: THREE.DoubleSide
+
+        new THREE.SphereGeometry(1, 32, 24),
+
+        new THREE.MeshPhysicalMaterial({
+
+            color: 0x13a84b,
+
+            roughness: 0.32,
+
+            metalness: 0.08
         })
     );
 
-    leaf.scale.set(0.5, 0.13, 0.22);
+    leaf.scale.set(0.62, 0.13, 0.3);
 
     leaf.position.set(x, y, 0);
+
     leaf.rotation.z = angle;
 
     rose.add(leaf);
 }
 
-createLeaf(-0.35, 0.9, 0.5);
-createLeaf(0.35, 1.2, -0.5);
+createLeaf(-0.35, 1.0, 0.45);
 
-// ROSE POSITION
-rose.position.y = -1.4;
+createLeaf(0.35, 0.55, -0.45);
 
-// STARS
+// GLOWING PARTICLES
+const particleCount = 1800;
+
+const particleGeometry = new THREE.BufferGeometry();
+
+const positions = [];
+
+const particleSizes = [];
+
+for (let i = 0; i < particleCount; i++) {
+
+    positions.push(
+
+        (Math.random() - 0.5) * 18,
+
+        (Math.random() - 0.5) * 14,
+
+        (Math.random() - 0.5) * 12
+
+    );
+
+    particleSizes.push(Math.random());
+}
+
+particleGeometry.setAttribute(
+
+    'position',
+
+    new THREE.Float32BufferAttribute(positions, 3)
+);
+
+const particleMaterial = new THREE.PointsMaterial({
+
+    color: 0xff72bd,
+
+    size: 0.045,
+
+    transparent: true,
+
+    opacity: 0.85,
+
+    blending: THREE.AdditiveBlending,
+
+    depthWrite: false
+});
+
+const particles = new THREE.Points(
+
+    particleGeometry,
+
+    particleMaterial
+);
+
+scene.add(particles);
+
+// BACKGROUND STARS
 const starGeometry = new THREE.BufferGeometry();
 
 const starPositions = [];
 
-for (let i = 0; i < 1200; i++) {
+for (let i = 0; i < 2500; i++) {
 
     starPositions.push(
-        (Math.random() - 0.5) * 20,
-        (Math.random() - 0.5) * 15,
-        (Math.random() - 0.5) * 12
+
+        (Math.random() - 0.5) * 35,
+
+        (Math.random() - 0.5) * 25,
+
+        -Math.random() * 18
     );
 }
 
 starGeometry.setAttribute(
-    "position",
+
+    'position',
+
     new THREE.Float32BufferAttribute(
-        starPositions, 3
+        starPositions,
+        3
     )
 );
 
 const stars = new THREE.Points(
+
     starGeometry,
+
     new THREE.PointsMaterial({
-        color: 0xffb6e6,
-        size: 0.035
+
+        color: 0xffffff,
+
+        size: 0.025,
+
+        transparent: true,
+
+        opacity: 0.8
     })
 );
 
 scene.add(stars);
 
-// ANIMATION
+// CAMERA ZOOM ILLUSION
 let time = 0;
 
 function animate() {
 
     requestAnimationFrame(animate);
 
-    time += 0.01;
+    time += 0.008;
 
-    rose.rotation.y += 0.004;
+    // Dramatic camera movement
 
-    rose.position.y =
-        -1.4 + Math.sin(time) * 0.04;
+    const zoom =
+        7.5 + Math.sin(time * 0.7) * 1.2;
 
-    const bloom = 0.9 + 
-        (Math.sin(time * 1.5) + 1) * 0.08;
+    camera.position.z = zoom;
 
-    petals.forEach(petal => {
-        petal.scale.set(
+    camera.position.y =
+        1.2 + Math.sin(time * 0.4) * 0.15;
+
+    camera.lookAt(0, 1.1, 0);
+
+    // Rose movement
+
+    rose.rotation.y =
+        Math.sin(time * 0.4) * 0.25;
+
+    rose.rotation.x =
+        Math.sin(time * 0.3) * 0.04;
+
+    // Blooming illusion
+
+    const bloom =
+        1 + Math.sin(time * 1.4) * 0.055;
+
+    petals.forEach((item) => {
+
+        item.mesh.scale.set(
+
             bloom,
+
             bloom,
+
             bloom
         );
     });
 
-    stars.rotation.y += 0.0003;
+    // Floating particles
+
+    particles.rotation.y += 0.0007;
+
+    particles.rotation.x =
+        Math.sin(time * 0.2) * 0.001;
+
+    stars.rotation.y += 0.00015;
 
     renderer.render(scene, camera);
 }
 
 animate();
 
-// RESPONSIVE SCREEN
-window.addEventListener("resize", () => {
+// RESPONSIVE
+window.addEventListener('resize', () => {
 
-    camera.aspect =
-        window.innerWidth / window.innerHeight;
+    camera.aspect = innerWidth / innerHeight;
 
     camera.updateProjectionMatrix();
 
-    renderer.setSize(
-        window.innerWidth,
-        window.innerHeight
-    );
+    renderer.setSize(innerWidth, innerHeight);
 });
 
 // LOVE MESSAGES
 const messages = [
+
     "I Love You ❤️",
-    "Te Amo 💗",
-    "Je t'aime 🌹",
-    "Ich Liebe Dich 💖",
-    "मैं तुमसे प्यार करता हूँ ❤️",
-    "Forever Yours 💕"
+
+    "Forever Yours 💗",
+
+    "You Are My Universe 🌌",
+
+    "My Beautiful Rose 🌹",
+
+    "Endless Love 💖"
+
 ];
 
 let messageIndex = 0;
@@ -307,7 +464,21 @@ setInterval(() => {
     messageIndex =
         (messageIndex + 1) % messages.length;
 
-    document.getElementById("loveText")
-        .textContent = messages[messageIndex];
+    const text =
+        document.getElementById('loveText');
 
-}, 2500);
+    if (text) {
+
+        text.style.opacity = 0;
+
+        setTimeout(() => {
+
+            text.textContent =
+                messages[messageIndex];
+
+            text.style.opacity = 1;
+
+        }, 400);
+    }
+
+}, 3000);
